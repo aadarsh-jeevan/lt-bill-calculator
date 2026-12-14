@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LT Industry Bill and Penalty Calculator</title>
+<meta name="claude:search" content="A bill and penalty calculator for a small low-tension (LT) industrial electricity connection in Maharashtra. It compares the monthly bill up to 20 kW with a month over the line and with the above-20 kW category (demand charge, kVAh billing), shows how power factor changes the cost, and projects 24 months of extra cost after an automatic category change. Uses MERC tariff order Case 75 of 2025.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a field engineer's bill check — calm, exact, every rupee traceable to a tariff line or a stated assumption.
+   IDEA: three bills side by side: today, a month over the line, and the bill after the category changes for good.
+   COLOUR and TYPE: Elysian forest band, validated 4-colour set for bill parts; Playfair Display + Rubik. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f2,#0f1714);--ink:light-dark(#182622,#e6eee8);--mut:light-dark(#4e5f58,#9fb2a9);--card:light-dark(#ffffff,#17241f);--line:light-dark(#d8e0db,#2a3a33);--acc:light-dark(#b8661a,#ffa64d);--link:light-dark(#22719f,#6fb6e6);
+--cFix:#3d8fd1;--cEn:#d98428;--cPen:#d0455e;--cLev:#9b7fd6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Playfair Display",Georgia,serif;line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+a{color:var(--link)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{background:#182622;color:#f3efe8}
+.top h1{font-size:clamp(30px,4.4vw,50px);color:#fff9f3}
+.top p{max-width:72ch;color:#cfdbd4;margin:10px 0 0}
+.tag{font-size:13px;color:#ffa64d;margin-top:12px}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;margin-top:24px}
+.panel{background:#22342f;border-radius:14px;padding:14px 14px 10px}
+.panel h3{margin:0 0 4px;font:500 15px Rubik,sans-serif;color:#cfdbd4}
+.fig{position:relative;height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#cfdbd4;margin:2px 0 6px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.read{display:grid;gap:14px;align-content:center}
+.big{background:#0c1512;border-radius:14px;padding:18px 20px}
+.big b{display:block;font:600 clamp(30px,4.4vw,46px)/1.05 Rubik,sans-serif;color:#ffa64d}
+.big span{color:#cfdbd4;font-size:15px}
+.verdict{font-size:16px;color:#f3efe8;border-left:3px solid #ffa64d;padding-left:12px;margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.presets button{font:500 15px Rubik,sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #4d6a5f;background:transparent;color:#f3efe8;cursor:pointer}
+.presets button.on{background:#ffa64d;color:#182622;border-color:#ffa64d}
+.presets button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 16px 6px;margin:0 0 14px;background:var(--card)}
+legend{font-weight:600;padding:0 6px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:8px 0 12px}
+.ctl label{font-size:15px}.ctl output{font-weight:600;color:var(--acc);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:#c46a14}
+.ctl select{grid-column:1/-1;font:16px Rubik,sans-serif;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.ctl small{grid-column:1/-1;color:var(--mut);font-size:13px}
+.frombill{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.frombill input{font:16px Rubik,sans-serif;min-height:44px;width:9em;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.frombill button{font:500 15px Rubik,sans-serif;min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--ink);cursor:pointer}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right}th{font-weight:600}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
+.cardfig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 6px;margin-top:16px}
+.cardfig h3{margin:0 0 2px;font:600 16px Rubik,sans-serif}
+.cardfig p{margin:0 0 4px;color:var(--mut);font-size:14px}
+.fig2{position:relative;height:260px}.fig2>svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:fixed;pointer-events:none;background:#0c1512;color:#f3efe8;border:1px solid #4d6a5f;border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.4;z-index:9;display:none;max-width:260px}
+@media(max-width:860px){.work{grid-template-columns:1fr}}
+
+.lessons{background:var(--card);border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+ol{padding-left:22px;margin:0}ol li{margin-bottom:12px}
+footer{background:#182622;color:#cfdbd4;font-size:14px}
+footer a{color:#ffa64d}
+@media(max-width:860px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="tip" id="tip" role="status"></div>
+
+<header class="band top"><div class="wrap">
+  <h1>What crossing 20 kW really costs</h1>
+  <p>A bill and penalty calculator for a small industrial connection on low tension (LT). Up to 20 kW the bill is a flat fee plus a rate per kWh. Cross the line and, after a few months, the connection moves for good to the "above 20 kW" category: a demand charge on every kVA, a higher rate, and billing in kVAh, so a poor power factor is charged too.</p>
+  <div class="tag">Tariff rates from the Maharashtra regulator's order (MERC Case 75 of 2025). The penalty, the deposit and the automatic change are assumptions you can edit. Not any real unit's bill. Built with AI assistance.</div>
+  <div class="presets" id="presets" role="group" aria-label="Scenarios"></div>
+  <div class="hero">
+    <div class="panel">
+      <h3>One month's bill, three ways</h3>
+      <div class="key"><span><i style="background:var(--cFix)"></i>Fixed or demand charge</span><span><i style="background:var(--cEn)"></i>Energy and wheeling</span><span><i style="background:var(--cPen)"></i>Penalty</span><span><i style="background:var(--cLev)"></i>FAC and duty</span></div>
+      <div class="fig" id="f1"><svg id="s1" role="img" aria-label="Stacked bars of the monthly bill: today, a month over the line, and after the category changes"></svg></div>
+    </div>
+    <div class="read">
+      <div class="big"><b id="bJump" class="num">₹0</b><span id="lJump">more every month, for good</span></div>
+      <div class="big"><b id="b24" class="num">₹0</b><span id="l24">extra over the next 24 months, deposit included</span></div>
+      <p class="verdict" id="verdict"></p>
+    </div>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap work">
+  <section aria-label="Inputs"><h2>Your connection</h2><div id="controls"></div></section>
+  <section aria-label="Results">
+    <h2>The bill, line by line</h2>
+    <div class="scroll"><table id="bill"></table></div>
+    <div class="cardfig">
+      <h3>Why power factor matters only after the change</h3>
+      <p>Cost per kWh actually used, at the units and demand you set. Up to 20 kW, billing is in kWh, so power factor does not change the bill. Above 20 kW, every kVAh and kVA is charged.</p>
+      <div class="key" style="color:var(--mut)"><span><i style="background:var(--cFix);height:3px"></i>Above 20 kW</span><span><i style="background:var(--cEn);height:3px"></i>Up to 20 kW</span></div>
+      <div class="fig2" id="f2"><svg id="s2" role="img" aria-label="Line chart of cost per kWh against power factor for both categories"></svg></div>
+    </div>
+    <div class="cardfig">
+      <h3>24 months from Dec 2026: extra cost above staying under</h3>
+      <p>Each month at its own year's rates. Penalty months first, then the change, the deposit, and the higher bill every month after.</p>
+      <div class="key" style="color:var(--mut)"><span><i style="background:var(--cPen);height:3px"></i>Power factor as set</span><span><i style="background:var(--cFix);height:3px"></i>With APFC holding 0.99</span></div>
+      <div class="fig2" id="f3"><svg id="s3" role="img" aria-label="Cumulative extra cost over 24 months"></svg></div>
+    </div>
+  </section>
+</div></main>
+
+<section class="band lessons"><div class="wrap cols">
+  <div>
+    <h2>Try this</h2>
+    <ol>
+      <li><b>Start from "Just over the line".</b> One kW over looks harmless: the penalty month costs little. Now look at the bill after the change. Which part grew most, the demand charge or the energy?</li>
+      <li><b>Drag power factor from 0.99 down to 0.80.</b> The bill up to 20 kW does not move. The bill above 20 kW does. This is the hidden cost of kVAh billing.</li>
+      <li><b>Try "Stays under".</b> At 19.5 kW nothing happens. Half a kW decides which bill the unit pays for years.</li>
+      <li><b>Enter your own bill.</b> Type last month's amount and press "Work out units". The calculator finds the units and shows what the same month would cost in the higher category.</li>
+      <li><b>Change the tariff year.</b> The order sets rates up to FY 2029-30. The fixed charge rises every year in both categories.</li>
+    </ol>
+    <h2 style="margin-top:24px">The tariff ladder</h2>
+    <div class="scroll"><table id="ladder"></table></div>
+  </div>
+  <div>
+    <h2>Assumptions and sources</h2>
+    <div class="scroll"><table>
+      <tr><th>Item</th><th>What the calculator does</th></tr>
+      <tr><td>Rates</td><td>LT V Industry and HT I(A) Industry, energy charge plus wheeling charge, from the summary tariff tables (Annexure II) of the MERC order in Case No. 75 of 2025, dated 25 Mar 2026. Above 20 kW, energy and wheeling are billed per kVAh (from 1 Apr 2025, per the order).</td></tr>
+      <tr><td>Demand charge</td><td>Charged on the recorded maximum demand in kVA (kW ÷ power factor). Any minimum billing demand in the supply conditions is not modelled.</td></tr>
+      <tr><td>Penalty</td><td><b>Assumed</b>: a rate per kVA above the 20 kW line in a month the line is crossed. The order does not set it; use the figure from your tariff conditions.</td></tr>
+      <tr><td>Automatic change</td><td><b>Field rule reported in a Maharashtra DISCOM area</b>, not from the order: after the set number of months over the line, the category changes automatically and permanently, with a bigger security deposit. Check your own supply conditions.</td></tr>
+      <tr><td>Deposit</td><td><b>Assumed</b>. Counted as cash out in the month of the change (money locked with the utility).</td></tr>
+      <tr><td>FAC and duty</td><td>Fuel adjustment charge and electricity duty are not in the order. They default to zero; copy them from your bill.</td></tr>
+      <tr><td>APFC line</td><td>Same unit with power factor held at 0.99. The panel's own cost is not included.</td></tr>
+    </table></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  A teaching calculator by Aadarsh, built with AI assistance. Rates are from a public regulatory order; everything else is an editable assumption. Check your own bill and supply conditions before acting.
+</div></footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const FY={
+ '2025-26':{lab:'FY 2025-26 (from 1 Jul 2025)',a:{f:600,v:7.86},b:{d:400,v:9.15},h:{d:600,v:9.42}},
+ '2026-27':{lab:'FY 2026-27',a:{f:650,v:7.86},b:{d:420,v:9.19},h:{d:650,v:9.25}},
+ '2027-28':{lab:'FY 2027-28',a:{f:700,v:7.72},b:{d:440,v:9.05},h:{d:700,v:9.05}},
+ '2028-29':{lab:'FY 2028-29',a:{f:750,v:7.69},b:{d:460,v:9.02},h:{d:730,v:8.33}},
+ '2029-30':{lab:'FY 2029-30',a:{f:780,v:7.70},b:{d:480,v:9.03},h:{d:750,v:8.24}}};
+const LINE=20;
+const CTL=[
+ {g:'Your bill'},
+ {id:'fy',l:'Tariff year',sel:Object.keys(FY).map(k=>[k,FY[k].lab]),v:'2026-27'},
+ {id:'kwh',l:'Units used a month',min:300,max:15000,step:10,v:4370,u:' kWh',note:'From the bill. About ₹35,000 a month at today\'s rate up to 20 kW.',frombill:true},
+ {g:'Demand and power factor'},
+ {id:'md',l:'Highest demand recorded this month',min:10,max:40,step:0.1,v:21,u:' kW',note:'The meter\'s maximum demand: the highest average over one slot (15, 30 or 60 minutes).'},
+ {id:'pf',l:'Average power factor',min:0.70,max:1,step:0.01,v:0.90,u:'',note:'From the bill, or kWh ÷ kVAh.'},
+ {g:'Utility rules (assumed: edit to match your conditions)'},
+ {id:'pen',l:'Penalty per kVA above the line, per month',min:0,max:3000,step:20,v:840,u:' ₹',note:'Assumed: twice the demand charge.'},
+ {id:'months',l:'Months over the line before the automatic change',min:1,max:6,step:1,v:3,u:''},
+ {id:'dep',l:'Extra security deposit after the change',min:0,max:300000,step:5000,v:50000,u:' ₹',note:'Assumed.'},
+ {g:'From your bill (optional)'},
+ {id:'fac',l:'Fuel adjustment charge per unit',min:0,max:2,step:0.01,v:0,u:' ₹',note:'Charged per kWh up to 20 kW, per kVAh above.'},
+ {id:'duty',l:'Electricity duty and tax',min:0,max:20,step:0.5,v:0,u:'%',note:'As a share of the bill.'}];
+const PRE=[
+ ['Just over the line',{md:21,pf:0.90,kwh:4370}],
+ ['Poor power factor',{md:21,pf:0.80,kwh:4370}],
+ ['Grown to 25 kW',{md:25,pf:0.90,kwh:5600}],
+ ['Stays under',{md:19.5,pf:0.90,kwh:4370}]];
+let S={};CTL.forEach(c=>{if(c.id)S[c.id]=c.v});
+try{const sv=JSON.parse(localStorage.getItem('ltbill.v1')||'null');if(sv)Object.assign(S,sv)}catch(e){}
+const rs=x=>'₹'+Math.round(x).toLocaleString('en-IN');
+const lakh=x=>Math.abs(x)>=100000?'₹'+(x/100000).toLocaleString('en-IN',{maximumFractionDigits:2})+' lakh':rs(x);
+const fmtv=(c,v)=>c.u===' ₹'?rs(v):c.id==='pf'?(+v).toFixed(2):c.id==='md'?(+v).toFixed(1)+c.u:(c.id==='fac'?'₹'+(+v).toFixed(2):(+v).toLocaleString('en-IN')+c.u);
+
+/* controls */
+$('controls').innerHTML=(()=>{let h='',open=false;CTL.forEach(c=>{
+ if(c.g){if(open)h+='</fieldset>';h+='<fieldset><legend>'+c.g+'</legend>';open=true;return}
+ if(c.sel){h+='<div class="ctl"><label for="'+c.id+'">'+c.l+'</label><select id="'+c.id+'">'+c.sel.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></div>';return}
+ h+='<div class="ctl"><label for="'+c.id+'">'+c.l+'</label><output id="o_'+c.id+'" for="'+c.id+'"></output><input type="range" id="'+c.id+'" min="'+c.min+'" max="'+c.max+'" step="'+c.step+'">'+(c.note?'<small>'+c.note+'</small>':'')+'</div>';
+ if(c.frombill)h+='<div class="frombill"><label for="billAmt" style="font-size:15px">Or start from last bill</label><input id="billAmt" type="number" inputmode="numeric" placeholder="₹ amount"><button id="billGo" type="button">Work out units</button></div>';
+});return h+'</fieldset>'})();
+function sync(){CTL.forEach(c=>{if(!c.id)return;$(c.id).value=S[c.id];if(!c.sel)$('o_'+c.id).textContent=fmtv(c,S[c.id])})}
+CTL.forEach(c=>{if(!c.id)return;$(c.id).addEventListener('input',e=>{S[c.id]=c.sel?e.target.value:+e.target.value;markPreset();update()})});
+$('billGo').addEventListener('click',()=>{const b=+$('billAmt').value;if(!(b>0))return;const r=FY[S.fy].a;
+ const k=(b/(1+S.duty/100)-r.f)/(r.v+S.fac);S.kwh=Math.max(300,Math.min(15000,Math.round(k/10)*10));markPreset();update()});
+$('presets').innerHTML=PRE.map((p,i)=>'<button type="button" data-i="'+i+'">'+p[0]+'</button>').join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Object.assign(S,PRE[+b.dataset.i][1]);markPreset();update()});
+function markPreset(){[...$('presets').children].forEach((b,i)=>{const p=PRE[i][1];b.classList.toggle('on',Object.keys(p).every(k=>Math.abs(S[k]-p[k])<1e-9))})}
+
+/* model */
+function bills(s,fyKey,pf){
+ const r=FY[fyKey],kwh=s.kwh,duty=s.duty/100;
+ const A={fix:r.a.f,en:kwh*r.a.v,fac:kwh*s.fac};A.lev=A.fac+(A.fix+A.en+A.fac)*duty;A.pen=0;
+ const over=s.md>LINE,exKVA=over?(s.md-LINE)/pf:0;
+ const O=Object.assign({},A,{pen:exKVA*s.pen});O.lev=A.fac+(A.fix+A.en+A.fac+O.pen)*duty;
+ const kva=s.md/pf,kvah=kwh/pf;
+ const B={fix:kva*r.b.d,en:kvah*r.b.v,fac:kvah*s.fac,pen:0};B.lev=B.fac+(B.fix+B.en+B.fac)*duty;
+ [A,O,B].forEach(x=>x.tot=x.fix+x.en+x.pen+x.lev);
+ return {A,O,B,over,exKVA,kva,kvah,r};
+}
+const fyOf=i=>{/* i=0 is Dec 2026 */const m=(11+i)%12,y=2026+Math.floor((11+i)/12);const fy=m>=3?y:y-1;return fy+'-'+String((fy+1)%100).padStart(2,'0')};
+const monLab=i=>{const m=(11+i)%12,y=2026+Math.floor((11+i)/12);return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m]+' '+y};
+function path(s,pf){let cum=0,overM=0,switched=false,switchAt=null;const pts=[0];
+ for(let i=0;i<24;i++){const b=bills(s,fyOf(i),pf);let x=0;
+  if(switched)x=b.B.tot-b.A.tot;
+  else if(b.over){overM++;x=b.O.tot-b.A.tot;if(overM>=s.months){switched=true;switchAt=i+1;}}
+  if(switchAt===i+1&&switched&&overM===s.months)x+=s.dep;
+  cum+=x;pts.push(cum)}
+ return {pts,switchAt};}
+
+/* tooltip */
+const tip=$('tip');
+function showTip(e,html){tip.innerHTML=html;tip.style.display='block';const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8),y=Math.max(8,e.clientY-tip.offsetHeight-12);tip.style.left=x+'px';tip.style.top=y+'px'}
+function hideTip(){tip.style.display='none'}
+const NS='http://www.w3.org/2000/svg';
+function el(t,a,p){const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(p)p.appendChild(n);return n}
+function txt(p,x,y,s,a){const n=el('text',Object.assign({x,y},a||{}),p);n.textContent=s;return n}
+const niceMax=v=>{const p=Math.pow(10,Math.floor(Math.log10(v||1))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p};
+
+/* chart 1: stacked bars */
+function draw1(m){const svg=$('s1'),W=$('f1').clientWidth,H=$('f1').clientHeight;svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML='';
+ const L=62,R=10,T=26,B=48,pw=W-L-R,ph=H-T-B;
+ const nar=pw/3<140;const cols=nar?[['Today',m.A,'up to 20 kW'],[m.over?'Over':'Under',m.O,m.over?'penalty':'no penalty'],[m.over?'After':'If changed',m.B,'above 20 kW']]:[['Today',m.A,'up to 20 kW'],[m.over?'A month over':'No month over',m.O,m.over?'penalty month':'stays under'],[m.over?'After the change':'If it ever changed',m.B,'above 20 kW, for good']];
+ const vmax=niceMax(Math.max(...cols.map(c=>c[1].tot))*1.08);const y=v=>T+ph-v/vmax*ph;
+ for(let i=0;i<=4;i++){const v=vmax*i/4;el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'#3b524a','stroke-width':1},svg);txt(svg,L-8,y(v)+4,v>=1000?'₹'+(v/1000)+'k':'₹'+v,{'text-anchor':'end','font-size':12,fill:'#9fb2a9'})}
+ const bw=Math.min(110,pw/3*0.55);
+ cols.forEach((c,i)=>{const cx=L+pw*(i+0.5)/3,x0=cx-bw/2;let acc=0;
+  [['fix','Fixed or demand charge','var(--cFix)'],['en','Energy and wheeling','var(--cEn)'],['pen','Penalty','var(--cPen)'],['lev','FAC and duty','var(--cLev)']].forEach(([k,lab,col])=>{const v=c[1][k];if(v<=0.5)return;
+   const y1=y(acc+v),y0=y(acc);const r=el('rect',{x:x0,y:y1,width:bw,height:Math.max(1,y0-y1-2),fill:col},svg);
+   const h=c[0]+'<br>'+lab+': <b>'+rs(v)+'</b>';r.addEventListener('pointermove',e=>showTip(e,h));r.addEventListener('pointerleave',hideTip);acc+=v});
+  txt(svg,cx,y(c[1].tot)-8,rs(c[1].tot),{'text-anchor':'middle','font-size':14,'font-weight':600,fill:'#f3efe8'});
+  txt(svg,cx,H-B+18,c[0],{'text-anchor':'middle','font-size':13,fill:'#f3efe8'});
+  txt(svg,cx,H-B+34,c[2],{'text-anchor':'middle','font-size':12,fill:'#9fb2a9'})});
+ el('line',{x1:L,x2:W-R,y1:y(0),y2:y(0),stroke:'#9fb2a9','stroke-width':1},svg);
+}
+
+/* line chart helper */
+function lineChart(id,fig,xs,series,opt){const svg=$(id),W=$(fig).clientWidth,H=$(fig).clientHeight;svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML='';
+ const L=58,R=opt.R||104,T=14,B=34,pw=W-L-R,ph=H-T-B;
+ const all=series.flatMap(s=>s.v);let lo=Math.min(0,...all),hi=niceMax((Math.max(...all)*1.05||1)/4)*4;
+ if(opt.ymin!=null){lo=Math.floor(Math.min(...all)-0.3);const st=Math.max(1,Math.ceil((Math.max(...all)+0.3-lo)/4));hi=lo+4*st}
+ const x=i=>L+(xs[i]-xs[0])/(xs[xs.length-1]-xs[0])*pw,y=v=>T+ph-(v-lo)/(hi-lo)*ph;
+ const ink=getComputedStyle(document.body).color,mut=getComputedStyle(document.documentElement).getPropertyValue('--mut'),gl=getComputedStyle(document.documentElement).getPropertyValue('--line');
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;el('line',{x1:L,x2:L+pw,y1:y(v),y2:y(v),stroke:gl,'stroke-width':1},svg);txt(svg,L-8,y(v)+4,opt.yf(v),{'text-anchor':'end','font-size':12,fill:mut})}
+ opt.xt.forEach(i=>txt(svg,x(i),H-B+20,opt.xf(i),{'text-anchor':'middle','font-size':12,fill:mut}));
+ (opt.marks||[]).forEach(mk=>{el('line',{x1:x(mk.i),x2:x(mk.i),y1:T,y2:T+ph,stroke:mut,'stroke-width':1,'stroke-dasharray':'4 4'},svg);txt(svg,x(mk.i)+4,T+12,mk.t,{'font-size':12,fill:mut})});
+ const ends=[];
+ series.forEach(s=>{el('polyline',{points:s.v.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:s.c,'stroke-width':2,'stroke-linejoin':'round'},svg);ends.push({y:y(s.v[s.v.length-1]),t:s.end,c:s.c})});
+ ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+ ends.forEach(e=>{el('rect',{x:L+pw+6,y:e.y-5,width:8,height:3,fill:e.c},svg);txt(svg,L+pw+18,e.y+4,e.t,{'font-size':12,fill:ink})});
+ (opt.dots||[]).forEach(d=>{el('circle',{cx:x(d.i),cy:y(d.v),r:5,fill:d.c,stroke:getComputedStyle(document.documentElement).getPropertyValue('--card'),'stroke-width':2},svg)});
+ const cross=el('line',{x1:0,x2:0,y1:T,y2:T+ph,stroke:mut,'stroke-width':1,opacity:0},svg);
+ const hit=el('rect',{x:L,y:T,width:pw,height:ph,fill:'transparent'},svg);
+ hit.addEventListener('pointermove',e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;let best=0,bd=1e9;xs.forEach((_,i)=>{const d=Math.abs(x(i)-px);if(d<bd){bd=d;best=i}});
+  cross.setAttribute('x1',x(best));cross.setAttribute('x2',x(best));cross.setAttribute('opacity',1);
+  showTip(e,'<b>'+opt.tf(best)+'</b><br>'+series.map(s=>s.n+': <b>'+opt.vf(s.v[best])+'</b>').join('<br>'))});
+ hit.addEventListener('pointerleave',()=>{cross.setAttribute('opacity',0);hideTip()});
+}
+
+/* render */
+let last;
+function update(){sync();try{localStorage.setItem('ltbill.v1',JSON.stringify(S))}catch(e){}
+ const m=bills(S,S.fy,S.pf);last=m;
+ draw1(m);
+ const jump=m.B.tot-m.A.tot;
+ const p=path(S,S.pf),pA=path(S,0.99);
+ $('bJump').textContent=rs(jump)+' (+'+Math.round(jump/m.A.tot*100)+'%)';
+ $('lJump').textContent=m.over?'more every month after the change, for good':'more a month, if the category ever changed';
+ $('b24').textContent=m.over?lakh(p.pts[24]):'₹0';
+ $('l24').textContent=m.over?'extra over the next 24 months, deposit included':'extra over 24 months: demand stays under the line';
+ $('verdict').textContent=m.over
+  ?'Demand reached '+S.md.toFixed(1)+' kW, '+(S.md-LINE).toFixed(1)+' kW over the line. The penalty month costs '+rs(m.O.pen)+' extra, which looks small. After '+S.months+' such month'+(S.months>1?'s':'')+' the bill becomes '+rs(m.B.tot)+' instead of '+rs(m.A.tot)+': a demand charge on '+m.kva.toFixed(1)+' kVA and '+Math.round(m.kvah).toLocaleString('en-IN')+' kVAh billed instead of '+S.kwh.toLocaleString('en-IN')+' kWh.'
+  :'Demand stays at '+S.md.toFixed(1)+' kW, under the line. Nothing extra this month. Keep it there: the right column shows what the same month would cost above 20 kW.';
+ /* bill table */
+ const rowsT=[['Category','Up to 20 kW','Up to 20 kW + penalty','Above 20 kW'],
+  ['Fixed or demand charge',rs(m.A.fix)+'<br><small>₹'+m.r.a.f+' a connection</small>',rs(m.O.fix),rs(m.B.fix)+'<br><small>'+m.kva.toFixed(1)+' kVA × ₹'+m.r.b.d+'</small>'],
+  ['Energy and wheeling',rs(m.A.en)+'<br><small>'+S.kwh.toLocaleString('en-IN')+' kWh × ₹'+m.r.a.v.toFixed(2)+'</small>',rs(m.O.en),rs(m.B.en)+'<br><small>'+Math.round(m.kvah).toLocaleString('en-IN')+' kVAh × ₹'+m.r.b.v.toFixed(2)+'</small>'],
+  ['Penalty (assumed)','—',m.over?rs(m.O.pen)+'<br><small>'+m.exKVA.toFixed(2)+' kVA × ₹'+S.pen+'</small>':'—','—'],
+  ['FAC and duty',rs(m.A.lev),rs(m.O.lev),rs(m.B.lev)],
+  ['Cost per kWh used','₹'+(m.A.tot/S.kwh).toFixed(2),'₹'+(m.O.tot/S.kwh).toFixed(2),'₹'+(m.B.tot/S.kwh).toFixed(2)]];
+ $('bill').innerHTML='<thead><tr><th></th>'+rowsT[0].slice(1).map(h=>'<th class="r">'+h+'</th>').join('')+'</tr></thead><tbody>'+
+  rowsT.slice(1).map(r=>'<tr><td>'+r[0]+'</td>'+r.slice(1).map(c=>'<td class="r num">'+c+'</td>').join('')+'</tr>').join('')+
+  '<tr class="tot"><td>Total a month</td><td class="r num">'+rs(m.A.tot)+'</td><td class="r num">'+(m.over?rs(m.O.tot):'—')+'</td><td class="r num">'+rs(m.B.tot)+'</td></tr></tbody>';
+ /* ladder */
+ const r=m.r;$('ladder').innerHTML='<thead><tr><th>'+FY[S.fy].lab+'</th><th class="r">Fixed or demand</th><th class="r">Energy + wheeling</th></tr></thead><tbody>'+
+  '<tr><td>LT V Industry, up to 20 kW</td><td class="r num">₹'+r.a.f+' a connection</td><td class="r num">₹'+r.a.v.toFixed(2)+'/kWh</td></tr>'+
+  '<tr><td>LT V Industry, above 20 kW</td><td class="r num">₹'+r.b.d+'/kVA</td><td class="r num">₹'+r.b.v.toFixed(2)+'/kVAh</td></tr>'+
+  '<tr><td>HT I(A) Industry, for loads beyond LT supply</td><td class="r num">₹'+r.h.d+'/kVA</td><td class="r num">₹'+r.h.v.toFixed(2)+'/kVAh</td></tr></tbody>';
+ /* chart 2 */
+ const pfs=[];for(let v=0.70;v<=1.0001;v+=0.01)pfs.push(+v.toFixed(2));
+ const sB=pfs.map(pf=>bills(S,S.fy,pf).B.tot/S.kwh),sA=pfs.map(()=>m.A.tot/S.kwh);
+ const ci=pfs.findIndex(v=>Math.abs(v-S.pf)<0.005);
+ lineChart('s2','f2',pfs,[{n:'Above 20 kW',v:sB,c:'var(--cFix)',end:'Above 20 kW'},{n:'Up to 20 kW',v:sA,c:'var(--cEn)',end:'Up to 20 kW'}],
+  {ymin:true,yf:v=>'₹'+v.toFixed(0),xt:[0,5,10,15,20,25,30],xf:i=>'PF '+pfs[i].toFixed(2),tf:i=>'Power factor '+pfs[i].toFixed(2),vf:v=>'₹'+v.toFixed(2)+'/kWh',dots:ci>=0?[{i:ci,v:sB[ci],c:'var(--cFix)'}]:[]});
+ /* chart 3 */
+ const xs=[...Array(25).keys()];
+ lineChart('s3','f3',xs,[{n:'PF as set',v:p.pts,c:'var(--cPen)',end:'PF '+S.pf.toFixed(2)},{n:'With APFC, PF 0.99',v:pA.pts,c:'var(--cFix)',end:'APFC 0.99'}],
+  {yf:v=>v===0?'₹0':Math.abs(v)>=100000?'₹'+(v/100000).toFixed(1)+'L':'₹'+Math.round(v/1000)+'k',xt:[0,4,8,12,16,20,24],xf:i=>i===0?'Now':monLab(i-1).replace(' 20',' ’'),tf:i=>i===0?'Today':'End of '+monLab(i-1),vf:lakh,
+   marks:p.switchAt?[{i:p.switchAt,t:'category changes'}]:[]});
+}
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(update,120)});
+markPreset();update();
+</script>
+</body>
+</html>
